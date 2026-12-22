@@ -39,13 +39,14 @@ endif()
 
 add_library(vectorforge STATIC
   src/distance.cpp
+  src/vector_store.cpp
 )
 target_include_directories(vectorforge PUBLIC src)
 target_link_libraries(vectorforge PUBLIC vf_options)
 
 include(CTest)
 if(BUILD_TESTING)
-  foreach(name test_distance)
+  foreach(name test_distance test_vector_store)
     add_executable(${name} tests/${name}.cpp)
     target_link_libraries(${name} PRIVATE vectorforge)
     add_test(NAME ${name} COMMAND ${name})
