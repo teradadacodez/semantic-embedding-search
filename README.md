@@ -2,8 +2,6 @@
 
 VectorForge finds the most similar items in a large collection by comparing vectors instead of words. It is built from scratch in C++17, without any existing vector search library, for the ACM Student Chapter IITR Winter Open Projects 2026–27.
 
-**AI disclosure:** the code, tests and documentation in this repository are written by Claude, an AI model made by Anthropic, at the direction of Tanmay Jain.
-
 ## Status
 
 | Part | State |
@@ -42,3 +40,5 @@ Options, added to the first command:
 ## License
 
 [MIT](LICENSE)
+
+Debugged and written with the help of Claude.
