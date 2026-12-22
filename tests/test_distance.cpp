@@ -1,0 +1,116 @@
+#include "distance.h"
+
+#include <random>
+#include <stdexcept>
+#include <vector>
+
+#include "check.h"
+
+using namespace vf;
+using Vec = std::vector<float>;
+
+namespace {
+
+// a = (1, 2, 3), b = (4, 6, 8), worked out by hand:
+//   differences 3, 4, 5  -> 9 + 16 + 25 = 50
+//   products    4, 12, 24 -> 40
+//   lengths     sqrt(14) and sqrt(116) -> 40 / sqrt(1624) = 0.992583
+void hand_worked_example() {
+    const Vec a{1, 2, 3};
+    const Vec b{4, 6, 8};
+    CHECK_NEAR(squared_euclidean(a.data(), b.data(), 3), 50.0, 1e-5);
+    CHECK_NEAR(dot_product(a.data(), b.data(), 3), 40.0, 1e-5);
+    CHECK_NEAR(cosine_similarity(a.data(), b.data(), 3), 0.992583, 1e-6);
+}
+
+void special_directions() {
+    const Vec x{3, 0};
+    const Vec y{0, 5};
+    const Vec minus_x{-6, 0};
+
+    CHECK_NEAR(squared_euclidean(x.data(), x.data(), 2), 0.0, 0.0);
+    CHECK_NEAR(cosine_similarity(x.data(), x.data(), 2), 1.0, 1e-7);
+    CHECK_NEAR(dot_product(x.data(), y.data(), 2), 0.0, 0.0);
+    CHECK_NEAR(cosine_similarity(x.data(), y.data(), 2), 0.0, 1e-7);
+    CHECK_NEAR(cosine_similarity(x.data(), minus_x.data(), 2), -1.0, 1e-7);
+}
+
+// Cosine only looks at direction, even when squaring would overflow a float.
+void cosine_ignores_length() {
+    const Vec a{1, 2, 3};
+    const Vec huge{1e30f, 2e30f, 3e30f};
+    const Vec tiny{1e-30f, 2e-30f, 3e-30f};
+    CHECK_NEAR(cosine_similarity(a.data(), huge.data(), 3), 1.0, 1e-6);
+    CHECK_NEAR(cosine_similarity(a.data(), tiny.data(), 3), 1.0, 1e-6);
+}
+
+void zero_vector_has_no_cosine() {
+    const Vec zero{0, 0};
+    const Vec x{1, 0};
+    CHECK_THROWS(cosine_similarity(zero.data(), x.data(), 2), std::invalid_argument);
+    CHECK_THROWS(cosine_similarity(x.data(), zero.data(), 2), std::invalid_argument);
+}
+
+// Every length from 1 to 40, compared with the same formula in double. Later
+// speed work handles 8 numbers at a time, so leftovers need checking.
+void every_length_matches_reference() {
+    std::mt19937 rng(7);
+    std::uniform_real_distribution<float> value(-1.0f, 1.0f);
+    for (std::size_t dim = 1; dim <= 40; ++dim) {
+        Vec a(dim);
+        Vec b(dim);
+        double squared = 0.0;
+        double dot = 0.0;
+        for (std::size_t i = 0; i < dim; ++i) {
+            a[i] = value(rng);
+            b[i] = value(rng);
+            const double diff = static_cast<double>(a[i]) - b[i];
+            squared += diff * diff;
+            dot += static_cast<double>(a[i]) * b[i];
+        }
+        CHECK_NEAR(squared_euclidean(a.data(), b.data(), dim), squared, 1e-5);
+        CHECK_NEAR(dot_product(a.data(), b.data(), dim), dot, 1e-5);
+    }
+}
+
+void smaller_means_closer_for_every_metric() {
+    const Vec query{1, 1};
+    const Vec nearby{2, 2};
+    const Vec distant{-3, 1};
+    for (Metric metric : {Metric::Euclidean, Metric::DotProduct, Metric::Cosine}) {
+        CHECK(search_distance(metric, query.data(), nearby.data(), 2) <
+              search_distance(metric, query.data(), distant.data(), 2));
+    }
+}
+
+void display_restores_the_real_value() {
+    const Vec a{1, 2, 3};
+    const Vec b{4, 6, 8};
+    const auto shown = [&](Metric m) {
+        return display_value(m, search_distance(m, a.data(), b.data(), 3));
+    };
+    CHECK_NEAR(shown(Metric::Euclidean), 7.071068, 1e-5);
+    CHECK_NEAR(shown(Metric::DotProduct), 40.0, 1e-5);
+    CHECK_NEAR(shown(Metric::Cosine), 0.992583, 1e-6);
+}
+
+void metric_names_round_trip() {
+    for (Metric metric : {Metric::Euclidean, Metric::DotProduct, Metric::Cosine}) {
+        CHECK(parse_metric(metric_name(metric)) == metric);
+    }
+    CHECK_THROWS(parse_metric("manhattan"), std::invalid_argument);
+}
+
+}  // namespace
+
+int main() {
+    hand_worked_example();
+    special_directions();
+    cosine_ignores_length();
+    zero_vector_has_no_cosine();
+    every_length_matches_reference();
+    smaller_means_closer_for_every_metric();
+    display_restores_the_real_value();
+    metric_names_round_trip();
+    return check::finish("test_distance");
+}
