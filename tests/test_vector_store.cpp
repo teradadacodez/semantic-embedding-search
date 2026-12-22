@@ -24,7 +24,6 @@ void stores_and_returns_vectors() {
 
     const float* second = store.vector_at(1);
     CHECK(second[0] == 4 && second[1] == 5 && second[2] == 6);
-    // Continuous layout: vector 1 starts right after vector 0.
     CHECK(second == store.data() + 3);
 }
 
@@ -59,8 +58,6 @@ void refuses_bad_single_inserts() {
     CHECK(!store.find(2).has_value());
 }
 
-// The first vector of each batch is fine. It must not be kept when a later one
-// is refused.
 void bad_batch_changes_nothing() {
     const float nan = std::numeric_limits<float>::quiet_NaN();
     VectorStore store(2);
@@ -81,7 +78,6 @@ void bad_batch_changes_nothing() {
     CHECK(store.size() == 1);
     CHECK(!store.find(2).has_value());
 
-    // The same IDs still work once the data is valid.
     store.add_batch(fresh, good);
     CHECK(store.size() == 3);
 }
@@ -92,7 +88,7 @@ void refuses_bad_positions() {
     CHECK_THROWS(store.id_at(0), std::out_of_range);
 }
 
-}  // namespace
+}
 
 int main() {
     stores_and_returns_vectors();

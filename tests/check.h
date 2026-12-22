@@ -1,8 +1,5 @@
 #pragma once
 
-// A very small test helper. Unlike assert(), these checks also run in Release
-// builds, and a failure does not hide the ones after it.
-
 #include <cmath>
 #include <iostream>
 
@@ -26,7 +23,7 @@ inline int finish(const char* name) {
     return 1;
 }
 
-}  // namespace check
+}
 
 #define CHECK(condition) check::report((condition), #condition, __FILE__, __LINE__)
 

@@ -5,8 +5,6 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-# Timings from an unoptimised build are meaningless, so default to Release.
-# Visual Studio picks its configuration at build time (--config) instead.
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
 endif()
@@ -14,12 +12,10 @@ endif()
 option(VF_NATIVE "Tune the build for this computer's CPU" OFF)
 option(VF_SANITIZE "Check memory and undefined-behaviour errors (GCC/Clang)" OFF)
 
-# Settings shared by the library and everything linked to it.
 add_library(vf_options INTERFACE)
 if(MSVC)
   target_compile_options(vf_options INTERFACE /W4)
   if(VF_NATIVE)
-    # MSVC has no "this CPU" switch. AVX2 needs a CPU that supports it.
     target_compile_options(vf_options INTERFACE /arch:AVX2)
   endif()
   if(VF_SANITIZE)

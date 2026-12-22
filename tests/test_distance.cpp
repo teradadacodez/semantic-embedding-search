@@ -11,10 +11,6 @@ using Vec = std::vector<float>;
 
 namespace {
 
-// a = (1, 2, 3), b = (4, 6, 8), worked out by hand:
-//   differences 3, 4, 5  -> 9 + 16 + 25 = 50
-//   products    4, 12, 24 -> 40
-//   lengths     sqrt(14) and sqrt(116) -> 40 / sqrt(1624) = 0.992583
 void hand_worked_example() {
     const Vec a{1, 2, 3};
     const Vec b{4, 6, 8};
@@ -35,7 +31,6 @@ void special_directions() {
     CHECK_NEAR(cosine_similarity(x.data(), minus_x.data(), 2), -1.0, 1e-7);
 }
 
-// Cosine only looks at direction, even when squaring would overflow a float.
 void cosine_ignores_length() {
     const Vec a{1, 2, 3};
     const Vec huge{1e30f, 2e30f, 3e30f};
@@ -51,8 +46,6 @@ void zero_vector_has_no_cosine() {
     CHECK_THROWS(cosine_similarity(x.data(), zero.data(), 2), std::invalid_argument);
 }
 
-// Every length from 1 to 40, compared with the same formula in double. Later
-// speed work handles 8 numbers at a time, so leftovers need checking.
 void every_length_matches_reference() {
     std::mt19937 rng(7);
     std::uniform_real_distribution<float> value(-1.0f, 1.0f);
@@ -101,7 +94,7 @@ void metric_names_round_trip() {
     CHECK_THROWS(parse_metric("manhattan"), std::invalid_argument);
 }
 
-}  // namespace
+}
 
 int main() {
     hand_worked_example();

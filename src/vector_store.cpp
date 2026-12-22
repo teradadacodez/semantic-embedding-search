@@ -22,7 +22,6 @@ void VectorStore::add(VectorId id, const std::vector<float>& values) {
 }
 
 void VectorStore::add_batch(const std::vector<VectorId>& ids, const std::vector<float>& values) {
-    // Dividing instead of computing ids.size() * dim_ avoids integer overflow.
     if (values.size() % dim_ != 0 || values.size() / dim_ != ids.size()) {
         throw std::invalid_argument("batch has " + std::to_string(ids.size()) + " IDs but " +
                                     std::to_string(values.size()) + " values (dimension " +
@@ -32,7 +31,6 @@ void VectorStore::add_batch(const std::vector<VectorId>& ids, const std::vector<
 }
 
 void VectorStore::append(const VectorId* ids, std::size_t count, const float* values) {
-    // Step 1: check everything. Nothing is stored yet.
     for (std::size_t i = 0; i < count; ++i) {
         if (position_of_.count(ids[i]) != 0) {
             throw std::invalid_argument("ID " + std::to_string(ids[i]) + " is already stored");
@@ -44,7 +42,6 @@ void VectorStore::append(const VectorId* ids, std::size_t count, const float* va
         }
     }
 
-    // The same ID twice inside one batch. Sorting puts repeats side by side.
     std::vector<VectorId> sorted(ids, ids + count);
     std::sort(sorted.begin(), sorted.end());
     const auto repeat = std::adjacent_find(sorted.begin(), sorted.end());
@@ -53,7 +50,6 @@ void VectorStore::append(const VectorId* ids, std::size_t count, const float* va
                                     " appears more than once in the batch");
     }
 
-    // Step 2: store it. If memory runs out halfway, undo what was added.
     const std::size_t old_count = ids_.size();
     try {
         values_.insert(values_.end(), values, values + count * dim_);
@@ -91,4 +87,4 @@ VectorId VectorStore::id_at(std::size_t position) const {
     return ids_[position];
 }
 
-}  // namespace vf
+}

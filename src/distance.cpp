@@ -24,8 +24,6 @@ float dot_product(const float* a, const float* b, std::size_t dim) {
 }
 
 float cosine_similarity(const float* a, const float* b, std::size_t dim) {
-    // Doubles keep very large or very small inputs from overflowing or
-    // vanishing when they are squared.
     double dot = 0.0;
     double norm_a = 0.0;
     double norm_b = 0.0;
@@ -40,7 +38,6 @@ float cosine_similarity(const float* a, const float* b, std::size_t dim) {
         throw std::invalid_argument("cosine similarity is undefined for an all-zero vector");
     }
     const double cosine = dot / (std::sqrt(norm_a) * std::sqrt(norm_b));
-    // Rounding can push the result just past 1, for example to 1.0000000000000002.
     return static_cast<float>(std::clamp(cosine, -1.0, 1.0));
 }
 
@@ -87,4 +84,4 @@ Metric parse_metric(const std::string& name) {
     throw std::invalid_argument("unknown metric '" + name + "' (use euclidean, dot or cosine)");
 }
 
-}  // namespace vf
+}

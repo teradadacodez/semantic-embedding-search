@@ -1,4 +1,3 @@
-# Build output
 build/
 build-*/
 out/
@@ -6,12 +5,10 @@ out/
 .vscode/
 CMakeUserPresets.json
 
-# Python
 __pycache__/
 *.pyc
 .venv/
 
-# Downloaded datasets and saved indexes (large, and easy to recreate)
 data/
 *.fvecs
 *.ivecs
