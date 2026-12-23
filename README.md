@@ -8,7 +8,8 @@ VectorForge finds the most similar items in a large collection by comparing vect
 | --- | --- |
 | Vector storage with unique IDs | Done |
 | Euclidean, dot product and cosine metrics | Done |
-| Exact (brute-force) Top-K search | Planned |
+| Exact (brute-force) Top-K search | Done |
+| Reading and writing `.fvecs` and `.ivecs` datasets | Done |
 | k-means and IVF approximate search | Planned |
 | Saving and loading, command line tool | Planned |
 | Benchmarks | Planned |
@@ -29,12 +30,22 @@ Options, added to the first command:
 - `-DVF_NATIVE=ON` tunes the build for your CPU
 - `-DVF_SANITIZE=ON` turns on memory and undefined-behaviour checks (GCC and Clang only)
 
+To compare exact search with the answers supplied with [ANN_SIFT10K](http://corpus-texmex.irisa.fr/), unpack `siftsmall.tar.gz` into `data/` and run the command below. With Visual Studio the program is in `build\Release` instead.
+
+```bash
+./build/check_ground_truth data/siftsmall/siftsmall_base.fvecs data/siftsmall/siftsmall_query.fvecs data/siftsmall/siftsmall_groundtruth.ivecs
+```
+
 ## Code layout
 
 | File | Job |
 | --- | --- |
 | `src/vector_store` | Holds vectors and their IDs in one continuous array |
 | `src/distance` | The three metrics, with one "smaller is closer" rule for searching |
+| `src/topk` | Keeps the K closest results in a heap; on equal distance the smaller ID wins |
+| `src/flat_index` | Exact search: compares the query with every stored vector |
+| `src/dataset_io` | Reads and writes `.fvecs` and `.ivecs` files, with an optional limit on vectors read |
+| `tests/check_ground_truth.cpp` | Compares exact search with a dataset's supplied answers, run by hand |
 | `tests/` | One test program per part, run by CTest |
 
 ## License
