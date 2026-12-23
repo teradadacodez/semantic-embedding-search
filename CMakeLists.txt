@@ -35,6 +35,7 @@ endif()
 
 add_library(vectorforge STATIC
   src/distance.cpp
+  src/flat_index.cpp
   src/topk.cpp
   src/vector_store.cpp
 )
@@ -43,7 +44,7 @@ target_link_libraries(vectorforge PUBLIC vf_options)
 
 include(CTest)
 if(BUILD_TESTING)
-  foreach(name test_distance test_vector_store test_topk)
+  foreach(name test_distance test_vector_store test_topk test_flat_index)
     add_executable(${name} tests/${name}.cpp)
     target_link_libraries(${name} PRIVATE vectorforge)
     add_test(NAME ${name} COMMAND ${name})
