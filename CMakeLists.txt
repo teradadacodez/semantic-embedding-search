@@ -37,6 +37,7 @@ add_library(vectorforge STATIC
   src/dataset_io.cpp
   src/distance.cpp
   src/flat_index.cpp
+  src/kmeans.cpp
   src/topk.cpp
   src/vector_store.cpp
 )
@@ -45,7 +46,7 @@ target_link_libraries(vectorforge PUBLIC vf_options)
 
 include(CTest)
 if(BUILD_TESTING)
-  foreach(name test_distance test_vector_store test_topk test_flat_index test_dataset_io)
+  foreach(name test_distance test_vector_store test_topk test_flat_index test_dataset_io test_kmeans)
     add_executable(${name} tests/${name}.cpp)
     target_link_libraries(${name} PRIVATE vectorforge)
     add_test(NAME ${name} COMMAND ${name})
