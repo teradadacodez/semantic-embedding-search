@@ -169,6 +169,41 @@ void one_cluster_per_vector() {
     }
 }
 
+void no_cluster_is_left_empty() {
+    const std::size_t count = 40;
+    for (std::size_t clusters : {10, 15}) {
+        for (std::uint64_t seed = 0; seed < 2000; ++seed) {
+            std::mt19937_64 rng(seed);
+            Vec values;
+            std::set<Vec> distinct;
+            for (std::size_t i = 0; i < count; ++i) {
+                Vec vector;
+                for (std::size_t d = 0; d < 2; ++d) {
+                    const std::uint64_t a = rng() % 1000;
+                    const std::uint64_t b = rng() % 1000;
+                    vector.push_back(static_cast<float>(a * b));
+                }
+                distinct.insert(vector);
+                values.insert(values.end(), vector.begin(), vector.end());
+            }
+            CHECK(distinct.size() >= clusters);
+            for (std::size_t max_rounds : {1, 2, 3, 20}) {
+                KMeansSettings settings = settings_for(clusters, seed);
+                settings.max_rounds = max_rounds;
+                const KMeansResult result = run(values, 2, settings);
+                CHECK(std::count(result.cluster_sizes.begin(), result.cluster_sizes.end(),
+                                 std::size_t{0}) == 0);
+                std::vector<double> curve = result.inertia_by_round;
+                curve.push_back(result.final_inertia);
+                for (std::size_t i = 1; i < curve.size(); ++i) {
+                    CHECK(curve[i] <= curve[i - 1] + 1e-6 * curve[0]);
+                }
+                check_consistent(values, 2, result);
+            }
+        }
+    }
+}
+
 void averages_keep_their_precision() {
     const Vec values(300000, 0.1f);
     const KMeansResult result = run(values, 1, settings_for(1));
@@ -207,6 +242,7 @@ int main() {
     stops_at_the_round_limit();
     same_seed_gives_same_result();
     one_cluster_per_vector();
+    no_cluster_is_left_empty();
     averages_keep_their_precision();
     too_few_distinct_vectors_is_allowed();
     refuses_bad_input();

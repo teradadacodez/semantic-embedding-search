@@ -104,6 +104,34 @@ Grouping assign_to_closest(const VectorView& vectors, const std::vector<float>& 
     return grouping;
 }
 
+bool fill_empty_clusters(const VectorView& vectors, std::vector<float>& centres,
+                         Grouping& grouping) {
+    bool moved = false;
+    while (true) {
+        const auto empty =
+            std::find(grouping.sizes.begin(), grouping.sizes.end(), std::size_t{0});
+        const auto farthest =
+            std::max_element(grouping.distances.begin(), grouping.distances.end());
+        if (empty == grouping.sizes.end() || *farthest == 0.0f) return moved;
+
+        const std::size_t cluster = static_cast<std::size_t>(empty - grouping.sizes.begin());
+        const std::size_t position =
+            static_cast<std::size_t>(farthest - grouping.distances.begin());
+        float* centre = centres.data() + cluster * vectors.dim;
+        std::copy_n(vectors.at(position), vectors.dim, centre);
+        for (std::size_t i = 0; i < vectors.count; ++i) {
+            const float distance = squared_euclidean(vectors.at(i), centre, vectors.dim);
+            if (distance < grouping.distances[i]) {
+                --grouping.sizes[grouping.cluster_of[i]];
+                ++grouping.sizes[cluster];
+                grouping.cluster_of[i] = cluster;
+                grouping.distances[i] = distance;
+            }
+        }
+        moved = true;
+    }
+}
+
 void move_centres_to_averages(const VectorView& vectors, const Grouping& grouping,
                               std::vector<float>& centres) {
     const std::size_t dim = vectors.dim;
@@ -158,12 +186,16 @@ KMeansResult kmeans(const float* values, std::size_t count, std::size_t dim,
     while (!result.converged && result.inertia_by_round.size() < settings.max_rounds) {
         const std::vector<std::size_t> previous = std::move(grouping.cluster_of);
         grouping = assign_to_closest(all, result.centres);
+        const bool moved = fill_empty_clusters(all, result.centres, grouping);
         result.inertia_by_round.push_back(grouping.inertia());
-        result.converged = grouping.cluster_of == previous;
+        result.converged = !moved && grouping.cluster_of == previous;
         if (!result.converged) move_centres_to_averages(all, grouping, result.centres);
     }
 
-    if (!result.converged) grouping = assign_to_closest(all, result.centres);
+    if (!result.converged) {
+        grouping = assign_to_closest(all, result.centres);
+        fill_empty_clusters(all, result.centres, grouping);
+    }
     result.final_inertia = grouping.inertia();
     result.cluster_of = std::move(grouping.cluster_of);
     result.cluster_sizes = std::move(grouping.sizes);
