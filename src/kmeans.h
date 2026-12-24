@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 namespace vf {
@@ -10,6 +11,7 @@ struct KMeansSettings {
     std::size_t clusters = 0;
     std::size_t max_rounds = 20;
     std::uint64_t seed = 42;
+    std::optional<std::size_t> training_size;
 };
 
 struct KMeansResult {

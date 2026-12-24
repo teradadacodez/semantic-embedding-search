@@ -1,6 +1,8 @@
 #include "kmeans.h"
 
 #include <algorithm>
+#include <bitset>
+#include <cmath>
 #include <cstdint>
 #include <iostream>
 #include <limits>
@@ -112,7 +114,7 @@ void finds_separated_groups() {
 void inertia_never_rises() {
     const std::size_t dim = 6;
     const Vec values = random_values(500 * dim, 3);
-    for (std::size_t clusters : {1, 2, 9, 40, 250, 500}) {
+    for (const std::size_t clusters : std::vector<std::size_t>{1, 2, 9, 40, 250, 500}) {
         for (std::uint64_t seed = 0; seed < 5; ++seed) {
             const KMeansResult result = run(values, dim, settings_for(clusters, seed));
             std::vector<double> curve = result.inertia_by_round;
@@ -171,7 +173,7 @@ void one_cluster_per_vector() {
 
 void no_cluster_is_left_empty() {
     const std::size_t count = 40;
-    for (std::size_t clusters : {10, 15}) {
+    for (const std::size_t clusters : std::vector<std::size_t>{10, 15}) {
         for (std::uint64_t seed = 0; seed < 2000; ++seed) {
             std::mt19937_64 rng(seed);
             Vec values;
@@ -187,7 +189,7 @@ void no_cluster_is_left_empty() {
                 values.insert(values.end(), vector.begin(), vector.end());
             }
             CHECK(distinct.size() >= clusters);
-            for (std::size_t max_rounds : {1, 2, 3, 20}) {
+            for (const std::size_t max_rounds : std::vector<std::size_t>{1, 2, 3, 20}) {
                 KMeansSettings settings = settings_for(clusters, seed);
                 settings.max_rounds = max_rounds;
                 const KMeansResult result = run(values, 2, settings);
@@ -219,6 +221,53 @@ void too_few_distinct_vectors_is_allowed() {
     check_consistent(values, 2, result);
 }
 
+void learns_from_a_sample() {
+    const std::size_t dim = 8;
+    const Vec values = separated_groups(6, 1200, dim);
+    KMeansSettings settings = settings_for(6);
+    settings.training_size = 120;
+    const KMeansResult sampled = run(values, dim, settings);
+    check_groups_found(sampled, 6, dim);
+    check_consistent(values, dim, sampled);
+    CHECK(sampled.inertia_by_round.back() < 0.2 * sampled.final_inertia);
+    CHECK(run(values, dim, settings).centres == sampled.centres);
+
+    const KMeansResult full = run(values, dim, settings_for(6));
+    CHECK(full.final_inertia < sampled.final_inertia);
+    for (const std::size_t size : std::vector<std::size_t>{1200, 5000}) {
+        settings.training_size = size;
+        CHECK(run(values, dim, settings).centres == full.centres);
+    }
+}
+
+void sample_never_repeats_a_vector() {
+    Vec powers_of_two;
+    for (int i = 0; i < 20; ++i) powers_of_two.push_back(static_cast<float>(1L << i));
+    KMeansSettings settings = settings_for(1);
+    settings.training_size = 10;
+    settings.max_rounds = 1;
+    long seen = 0;
+    for (settings.seed = 0; settings.seed < 100; ++settings.seed) {
+        const KMeansResult result = run(powers_of_two, 1, settings);
+        const long sum = std::lround(static_cast<double>(result.centres[0]) * 10.0);
+        CHECK(std::bitset<20>(static_cast<unsigned long>(sum)).count() == 10);
+        seen |= sum;
+    }
+    CHECK(seen == (1L << 20) - 1);
+}
+
+void sample_missing_rare_vectors_leaves_no_empty_cluster() {
+    Vec values(1000, 3.0f);
+    for (std::size_t i = 0; i < 7; ++i) values[i * 100] = 10.0f + static_cast<float>(i);
+    KMeansSettings settings = settings_for(8);
+    settings.training_size = 8;
+    const KMeansResult result = run(values, 1, settings);
+    CHECK(std::count(result.cluster_sizes.begin(), result.cluster_sizes.end(), std::size_t{0}) ==
+          0);
+    CHECK_NEAR(result.final_inertia, 0.0, 0.0);
+    check_consistent(values, 1, result);
+}
+
 void refuses_bad_input() {
     const Vec values{1, 2, 3, 4};
     CHECK_THROWS(run(values, 2, settings_for(3)), std::invalid_argument);
@@ -228,6 +277,9 @@ void refuses_bad_input() {
     KMeansSettings no_rounds = settings_for(1);
     no_rounds.max_rounds = 0;
     CHECK_THROWS(run(values, 2, no_rounds), std::invalid_argument);
+    KMeansSettings small_sample = settings_for(2);
+    small_sample.training_size = 1;
+    CHECK_THROWS(run(values, 1, small_sample), std::invalid_argument);
     const float nan = std::numeric_limits<float>::quiet_NaN();
     CHECK_THROWS(run({1, nan}, 1, settings_for(1)), std::invalid_argument);
     CHECK_THROWS(run({3e30f, -3e30f, 0}, 1, settings_for(1)), std::invalid_argument);
@@ -245,6 +297,9 @@ int main() {
     no_cluster_is_left_empty();
     averages_keep_their_precision();
     too_few_distinct_vectors_is_allowed();
+    learns_from_a_sample();
+    sample_never_repeats_a_vector();
+    sample_missing_rare_vectors_leaves_no_empty_cluster();
     refuses_bad_input();
     return check::finish("test_kmeans");
 }

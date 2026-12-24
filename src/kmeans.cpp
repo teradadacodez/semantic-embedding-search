@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <numeric>
 #include <random>
 #include <stdexcept>
 #include <string>
@@ -40,6 +41,20 @@ std::size_t random_below(std::mt19937_64& rng, std::size_t limit) {
 
 double random_fraction(std::mt19937_64& rng) {
     return static_cast<double>(rng() >> 11) / 9007199254740992.0;
+}
+
+std::vector<float> random_sample(const VectorView& vectors, std::size_t size,
+                                 std::mt19937_64& rng) {
+    std::vector<std::size_t> positions(vectors.count);
+    std::iota(positions.begin(), positions.end(), std::size_t{0});
+    std::vector<float> sample;
+    sample.reserve(size * vectors.dim);
+    for (std::size_t i = 0; i < size; ++i) {
+        std::swap(positions[i], positions[i + random_below(rng, vectors.count - i)]);
+        const float* vector = vectors.at(positions[i]);
+        sample.insert(sample.end(), vector, vector + vectors.dim);
+    }
+    return sample;
 }
 
 std::size_t pick_by_weight(const std::vector<float>& weights, std::mt19937_64& rng) {
@@ -104,15 +119,14 @@ Grouping assign_to_closest(const VectorView& vectors, const std::vector<float>& 
     return grouping;
 }
 
-bool fill_empty_clusters(const VectorView& vectors, std::vector<float>& centres,
+void fill_empty_clusters(const VectorView& vectors, std::vector<float>& centres,
                          Grouping& grouping) {
-    bool moved = false;
     while (true) {
         const auto empty =
             std::find(grouping.sizes.begin(), grouping.sizes.end(), std::size_t{0});
         const auto farthest =
             std::max_element(grouping.distances.begin(), grouping.distances.end());
-        if (empty == grouping.sizes.end() || *farthest == 0.0f) return moved;
+        if (empty == grouping.sizes.end() || *farthest == 0.0f) return;
 
         const std::size_t cluster = static_cast<std::size_t>(empty - grouping.sizes.begin());
         const std::size_t position =
@@ -128,7 +142,6 @@ bool fill_empty_clusters(const VectorView& vectors, std::vector<float>& centres,
                 grouping.distances[i] = distance;
             }
         }
-        moved = true;
     }
 }
 
@@ -165,6 +178,11 @@ void check_input(const VectorView& vectors, const KMeansSettings& settings) {
                                     " clusters from " + std::to_string(vectors.count) +
                                     " vectors");
     }
+    if (settings.training_size && *settings.training_size < settings.clusters) {
+        throw std::invalid_argument("cannot learn " + std::to_string(settings.clusters) +
+                                    " clusters from a training sample of " +
+                                    std::to_string(*settings.training_size) + " vectors");
+    }
     if (!std::all_of(vectors.values, vectors.values + vectors.count * vectors.dim,
                      [](float x) { return std::isfinite(x); })) {
         throw std::invalid_argument("vectors to cluster contain NaN or infinity");
@@ -179,20 +197,27 @@ KMeansResult kmeans(const float* values, std::size_t count, std::size_t dim,
     check_input(all, settings);
 
     std::mt19937_64 rng(settings.seed);
+    std::vector<float> sample;
+    VectorView training = all;
+    if (settings.training_size && *settings.training_size < count) {
+        sample = random_sample(all, *settings.training_size, rng);
+        training = {sample.data(), *settings.training_size, dim};
+    }
+
     KMeansResult result;
-    result.centres = starting_centres(all, settings.clusters, rng);
+    result.centres = starting_centres(training, settings.clusters, rng);
 
     Grouping grouping;
     while (!result.converged && result.inertia_by_round.size() < settings.max_rounds) {
         const std::vector<std::size_t> previous = std::move(grouping.cluster_of);
-        grouping = assign_to_closest(all, result.centres);
-        const bool moved = fill_empty_clusters(all, result.centres, grouping);
+        grouping = assign_to_closest(training, result.centres);
+        fill_empty_clusters(training, result.centres, grouping);
         result.inertia_by_round.push_back(grouping.inertia());
-        result.converged = !moved && grouping.cluster_of == previous;
-        if (!result.converged) move_centres_to_averages(all, grouping, result.centres);
+        result.converged = grouping.cluster_of == previous;
+        if (!result.converged) move_centres_to_averages(training, grouping, result.centres);
     }
 
-    if (!result.converged) {
+    if (!result.converged || !sample.empty()) {
         grouping = assign_to_closest(all, result.centres);
         fill_empty_clusters(all, result.centres, grouping);
     }
