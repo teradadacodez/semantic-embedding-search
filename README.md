@@ -10,7 +10,8 @@ VectorForge finds the most similar items in a large collection by comparing vect
 | Euclidean, dot product and cosine metrics | Done |
 | Exact (brute-force) Top-K search | Done |
 | Reading and writing `.fvecs` and `.ivecs` datasets | Done |
-| k-means and IVF approximate search | Planned |
+| k-means clustering | Done |
+| IVF approximate search | Planned |
 | Saving and loading, command line tool | Planned |
 | Benchmarks | Planned |
 | Research paper search | Planned |
@@ -44,6 +45,7 @@ To compare exact search with the answers supplied with [ANN_SIFT10K](http://corp
 | `src/distance` | The three metrics, with one "smaller is closer" rule for searching |
 | `src/topk` | Keeps the K closest results in a heap; on equal distance the smaller ID wins |
 | `src/flat_index` | Exact search: compares the query with every stored vector |
+| `src/kmeans` | Groups vectors around centres: spread-out random start, repeated averaging, repair of empty clusters, optional training sample |
 | `src/dataset_io` | Reads and writes `.fvecs` and `.ivecs` files, with an optional limit on vectors read |
 | `tests/check_ground_truth.cpp` | Compares exact search with a dataset's supplied answers, run by hand |
 | `tests/` | One test program per part, run by CTest |
