@@ -37,6 +37,7 @@ add_library(vectorforge STATIC
   src/dataset_io.cpp
   src/distance.cpp
   src/flat_index.cpp
+  src/input_checks.cpp
   src/kmeans.cpp
   src/topk.cpp
   src/vector_store.cpp

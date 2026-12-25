@@ -41,6 +41,21 @@ float cosine_similarity(const float* a, const float* b, std::size_t dim) {
     return static_cast<float>(std::clamp(cosine, -1.0, 1.0));
 }
 
+void scale_to_unit_length(float* vector, std::size_t dim) {
+    double sum = 0.0;
+    for (std::size_t i = 0; i < dim; ++i) {
+        const double x = vector[i];
+        sum += x * x;
+    }
+    if (sum == 0.0) {
+        throw std::invalid_argument("an all-zero vector cannot be scaled to length 1");
+    }
+    const double length = std::sqrt(sum);
+    for (std::size_t i = 0; i < dim; ++i) {
+        vector[i] = static_cast<float>(vector[i] / length);
+    }
+}
+
 float search_distance(Metric metric, const float* a, const float* b, std::size_t dim) {
     switch (metric) {
         case Metric::Euclidean:

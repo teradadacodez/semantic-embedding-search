@@ -17,6 +17,8 @@ float dot_product(const float* a, const float* b, std::size_t dim);
 
 float cosine_similarity(const float* a, const float* b, std::size_t dim);
 
+void scale_to_unit_length(float* vector, std::size_t dim);
+
 float search_distance(Metric metric, const float* a, const float* b, std::size_t dim);
 
 float display_value(Metric metric, float distance);

@@ -46,6 +46,24 @@ void zero_vector_has_no_cosine() {
     CHECK_THROWS(cosine_similarity(x.data(), zero.data(), 2), std::invalid_argument);
 }
 
+void scaling_gives_length_one() {
+    Vec exact{3, 0, -4};
+    scale_to_unit_length(exact.data(), exact.size());
+    CHECK((exact == Vec{0.6f, 0.0f, -0.8f}));
+
+    const Vec original{1, -2, 3};
+    for (const float factor : {1.0f, 1e30f, 1e-30f}) {
+        Vec scaled = original;
+        for (float& x : scaled) x *= factor;
+        scale_to_unit_length(scaled.data(), scaled.size());
+        CHECK_NEAR(dot_product(scaled.data(), scaled.data(), scaled.size()), 1.0, 1e-6);
+        CHECK_NEAR(cosine_similarity(scaled.data(), original.data(), scaled.size()), 1.0, 1e-6);
+    }
+
+    Vec zero{0, 0};
+    CHECK_THROWS(scale_to_unit_length(zero.data(), zero.size()), std::invalid_argument);
+}
+
 void every_length_matches_reference() {
     std::mt19937 rng(7);
     std::uniform_real_distribution<float> value(-1.0f, 1.0f);
@@ -101,6 +119,7 @@ int main() {
     special_directions();
     cosine_ignores_length();
     zero_vector_has_no_cosine();
+    scaling_gives_length_one();
     every_length_matches_reference();
     smaller_means_closer_for_every_metric();
     display_restores_the_real_value();
