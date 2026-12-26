@@ -40,6 +40,7 @@ add_library(vectorforge STATIC
   src/input_checks.cpp
   src/ivf_index.cpp
   src/kmeans.cpp
+  src/serialization.cpp
   src/topk.cpp
   src/vector_store.cpp
 )
@@ -48,7 +49,8 @@ target_link_libraries(vectorforge PUBLIC vf_options)
 
 include(CTest)
 if(BUILD_TESTING)
-  foreach(name test_distance test_vector_store test_topk test_flat_index test_dataset_io test_kmeans test_ivf_index)
+  foreach(name test_distance test_vector_store test_topk test_flat_index test_dataset_io test_kmeans test_ivf_index
+               test_serialization)
     add_executable(${name} tests/${name}.cpp)
     target_link_libraries(${name} PRIVATE vectorforge)
     add_test(NAME ${name} COMMAND ${name})
