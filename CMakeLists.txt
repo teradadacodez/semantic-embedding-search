@@ -47,6 +47,13 @@ add_library(vectorforge STATIC
 target_include_directories(vectorforge PUBLIC src)
 target_link_libraries(vectorforge PUBLIC vf_options)
 
+add_library(vf_commands STATIC cli/commands.cpp)
+target_include_directories(vf_commands PUBLIC cli)
+target_link_libraries(vf_commands PUBLIC vectorforge)
+
+add_executable(vf cli/main.cpp)
+target_link_libraries(vf PRIVATE vf_commands)
+
 include(CTest)
 if(BUILD_TESTING)
   foreach(name test_distance test_vector_store test_topk test_flat_index test_dataset_io test_kmeans test_ivf_index
@@ -55,6 +62,9 @@ if(BUILD_TESTING)
     target_link_libraries(${name} PRIVATE vectorforge)
     add_test(NAME ${name} COMMAND ${name})
   endforeach()
+  add_executable(test_cli tests/test_cli.cpp)
+  target_link_libraries(test_cli PRIVATE vf_commands)
+  add_test(NAME test_cli COMMAND test_cli)
   add_executable(check_ground_truth tests/check_ground_truth.cpp)
   target_link_libraries(check_ground_truth PRIVATE vectorforge)
   add_executable(check_ivf_recall tests/check_ivf_recall.cpp)
