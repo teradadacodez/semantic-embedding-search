@@ -305,6 +305,56 @@ void errors_say_what_was_wrong() {
     CHECK(fails_mentioning("K must", [&] { index.search({1, 1}, 0, 1); }));
 }
 
+IvfParts parts_of(const IvfIndex& index) {
+    return {index.dim(),        index.metric(), index.centres(),
+            index.boundaries(), index.ids(),    index.values()};
+}
+
+void rebuilding_from_parts_gives_the_same_index() {
+    std::mt19937_64 rng(43);
+    const VectorStore store = random_store(200, 6, 44);
+    for (const Metric metric : all_metrics) {
+        const IvfIndex index(store, metric, clusters(10));
+        const IvfIndex again(parts_of(index));
+        for (int q = 0; q < 10; ++q) {
+            const Vec query = random_vector(rng, 6);
+            const auto expected = index.search(query, 10, 3);
+            const auto found = again.search(query, 10, 3);
+            CHECK(same_results(found.results, expected.results));
+            CHECK(found.comparisons == expected.comparisons);
+        }
+    }
+}
+
+template <typename Damage>
+bool refuses_parts(const std::string& words, Damage damage) {
+    VectorStore store(2);
+    store.add_batch({1, 2, 3, 4}, {1, 1, 1, 2, 9, 9, 9, 8});
+    IvfParts parts = parts_of(IvfIndex(store, Metric::Euclidean, clusters(2)));
+    damage(parts);
+    return fails_mentioning(words, [&] { IvfIndex{parts}; });
+}
+
+void refuses_parts_that_do_not_fit_together() {
+    const float nan = std::numeric_limits<float>::quiet_NaN();
+    CHECK(refuses_parts("dimension", [](IvfParts& p) { p.dim = 0; }));
+    CHECK(refuses_parts("centres", [](IvfParts& p) { p.dim = 3; }));
+    CHECK(refuses_parts("at least one cluster", [](IvfParts& p) { p.boundaries.clear(); }));
+    CHECK(refuses_parts("at least one cluster", [](IvfParts& p) { p.boundaries = {0}; }));
+    CHECK(refuses_parts("boundaries", [](IvfParts& p) { p.boundaries = {1, 2, 4}; }));
+    CHECK(refuses_parts("boundaries", [](IvfParts& p) { p.boundaries = {0, 2, 3}; }));
+    CHECK(refuses_parts("boundaries", [](IvfParts& p) { p.boundaries = {0, 9, 4}; }));
+    CHECK(refuses_parts("centres", [](IvfParts& p) { p.centres.resize(6, 1.0f); }));
+    CHECK(refuses_parts("centres contain", [nan](IvfParts& p) { p.centres[1] = nan; }));
+    CHECK(refuses_parts("vectors of", [](IvfParts& p) { p.values.pop_back(); }));
+    CHECK(refuses_parts("vectors contain", [nan](IvfParts& p) { p.values[3] = nan; }));
+    CHECK(refuses_parts("ID 7", [](IvfParts& p) { p.ids = {7, 1, 2, 7}; }));
+    CHECK(refuses_parts("all zeros", [](IvfParts& p) {
+        p.metric = Metric::Cosine;
+        p.values[2] = p.values[3] = 0.0f;
+    }));
+}
+
 void refuses_bad_input() {
     const float nan = std::numeric_limits<float>::quiet_NaN();
     VectorStore store(2);
@@ -340,6 +390,8 @@ int main() {
     same_seed_gives_same_index();
     a_training_sample_keeps_every_vector();
     errors_say_what_was_wrong();
+    rebuilding_from_parts_gives_the_same_index();
+    refuses_parts_that_do_not_fit_together();
     refuses_bad_input();
     return check::finish("test_ivf_index");
 }

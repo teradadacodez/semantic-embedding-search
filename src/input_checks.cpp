@@ -15,11 +15,12 @@ bool is_all_zero(const float* vector, std::size_t dim) {
 
 }
 
-void check_vectors(const VectorStore& store, Metric metric) {
+void check_vectors(const std::vector<VectorId>& ids, const float* values, std::size_t dim,
+                   Metric metric) {
     if (metric != Metric::Cosine) return;
-    for (std::size_t i = 0; i < store.size(); ++i) {
-        if (is_all_zero(store.vector_at(i), store.dim())) {
-            throw std::invalid_argument("vector with ID " + std::to_string(store.id_at(i)) +
+    for (std::size_t i = 0; i < ids.size(); ++i) {
+        if (is_all_zero(values + i * dim, dim)) {
+            throw std::invalid_argument("vector with ID " + std::to_string(ids[i]) +
                                         " is all zeros, which cosine cannot compare");
         }
     }

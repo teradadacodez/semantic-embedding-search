@@ -8,7 +8,8 @@
 
 namespace vf {
 
-void check_vectors(const VectorStore& store, Metric metric);
+void check_vectors(const std::vector<VectorId>& ids, const float* values, std::size_t dim,
+                   Metric metric);
 
 void check_query(const std::vector<float>& query, std::size_t dim, Metric metric);
 

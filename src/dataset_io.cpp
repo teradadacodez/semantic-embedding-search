@@ -1,41 +1,19 @@
 #include "dataset_io.h"
 
 #include <algorithm>
-#include <cstring>
 #include <fstream>
 #include <limits>
 #include <stdexcept>
 #include <string>
 #include <system_error>
 
+#include "bytes.h"
+
 namespace vf {
 
 namespace {
 
 constexpr std::size_t field_bytes = 4;
-
-static_assert(sizeof(float) == field_bytes && std::numeric_limits<float>::is_iec559,
-              "VectorForge needs 32-bit IEEE floats");
-
-template <typename Value>
-Value decode(const unsigned char* bytes) {
-    const std::uint32_t bits = static_cast<std::uint32_t>(bytes[0]) |
-                               static_cast<std::uint32_t>(bytes[1]) << 8 |
-                               static_cast<std::uint32_t>(bytes[2]) << 16 |
-                               static_cast<std::uint32_t>(bytes[3]) << 24;
-    Value value;
-    std::memcpy(&value, &bits, field_bytes);
-    return value;
-}
-
-template <typename Value>
-void encode(Value value, unsigned char* bytes) {
-    std::uint32_t bits;
-    std::memcpy(&bits, &value, field_bytes);
-    for (std::size_t i = 0; i < field_bytes; ++i) {
-        bytes[i] = static_cast<unsigned char>(bits >> (8 * i) & 0xFFu);
-    }
-}
 
 template <typename Value>
 VectorTable<Value> read_table(const std::filesystem::path& path,

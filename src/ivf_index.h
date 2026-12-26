@@ -15,9 +15,20 @@ struct IvfSearchResult {
     std::size_t comparisons = 0;
 };
 
+struct IvfParts {
+    std::size_t dim = 0;
+    Metric metric = Metric::Euclidean;
+    std::vector<float> centres;
+    std::vector<std::size_t> boundaries;
+    std::vector<VectorId> ids;
+    std::vector<float> values;
+};
+
 class IvfIndex {
 public:
     IvfIndex(VectorStore store, Metric metric, const KMeansSettings& settings);
+
+    explicit IvfIndex(IvfParts parts);
 
     IvfSearchResult search(const std::vector<float>& query, std::size_t k,
                            std::size_t nprobe) const;

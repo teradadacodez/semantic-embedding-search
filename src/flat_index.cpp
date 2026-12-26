@@ -8,7 +8,7 @@ namespace vf {
 
 FlatIndex::FlatIndex(VectorStore store, Metric metric)
     : store_(std::move(store)), metric_(metric) {
-    check_vectors(store_, metric_);
+    check_vectors(store_.ids(), store_.data(), dim(), metric_);
 }
 
 std::vector<SearchResult> FlatIndex::search(const std::vector<float>& query,

@@ -1,8 +1,10 @@
 #include "ivf_index.h"
 
 #include <algorithm>
+#include <cmath>
 #include <numeric>
 #include <stdexcept>
+#include <string>
 #include <utility>
 
 #include "input_checks.h"
@@ -25,11 +27,51 @@ std::vector<std::size_t> boundaries_from(const std::vector<std::size_t>& sizes) 
     return boundaries;
 }
 
+bool all_finite(const std::vector<float>& values) {
+    return std::all_of(values.begin(), values.end(), [](float x) { return std::isfinite(x); });
+}
+
+void check_shape(const std::vector<float>& values, std::size_t count, std::size_t dim,
+                 const std::string& what) {
+    if (values.size() % dim != 0 || values.size() / dim != count) {
+        throw std::invalid_argument(std::to_string(values.size()) + " values do not form " +
+                                    std::to_string(count) + " " + what + " of dimension " +
+                                    std::to_string(dim));
+    }
+    if (!all_finite(values)) {
+        throw std::invalid_argument("the " + what + " contain NaN or infinity");
+    }
+}
+
+void check_parts(const IvfParts& parts) {
+    if (parts.dim == 0) {
+        throw std::invalid_argument("vector dimension must be at least 1");
+    }
+    if (parts.boundaries.size() < 2) {
+        throw std::invalid_argument("an IVF index needs at least one cluster");
+    }
+    if (parts.boundaries.front() != 0 || parts.boundaries.back() != parts.ids.size() ||
+        !std::is_sorted(parts.boundaries.begin(), parts.boundaries.end())) {
+        throw std::invalid_argument("the cluster boundaries do not rise from 0 to " +
+                                    std::to_string(parts.ids.size()));
+    }
+    check_shape(parts.centres, parts.boundaries.size() - 1, parts.dim, "centres");
+    check_shape(parts.values, parts.ids.size(), parts.dim, "vectors");
+
+    std::vector<VectorId> sorted = parts.ids;
+    std::sort(sorted.begin(), sorted.end());
+    const auto repeat = std::adjacent_find(sorted.begin(), sorted.end());
+    if (repeat != sorted.end()) {
+        throw std::invalid_argument("ID " + std::to_string(*repeat) + " appears more than once");
+    }
+    check_vectors(parts.ids, parts.values.data(), parts.dim, parts.metric);
+}
+
 }
 
 IvfIndex::IvfIndex(VectorStore store, Metric metric, const KMeansSettings& settings)
     : dim_(store.dim()), metric_(metric) {
-    check_vectors(store, metric_);
+    check_vectors(store.ids(), store.data(), dim_, metric_);
 
     const std::vector<VectorId> ids = store.ids();
     std::vector<float> scaled;
@@ -51,6 +93,14 @@ IvfIndex::IvfIndex(VectorStore store, Metric metric, const KMeansSettings& setti
         ids_[position] = ids[i];
         std::copy_n(vectors + i * dim_, dim_, values_.data() + position * dim_);
     }
+}
+
+IvfIndex::IvfIndex(IvfParts parts) : dim_(parts.dim), metric_(parts.metric) {
+    check_parts(parts);
+    centres_ = std::move(parts.centres);
+    boundaries_ = std::move(parts.boundaries);
+    ids_ = std::move(parts.ids);
+    values_ = std::move(parts.values);
 }
 
 std::vector<SearchResult> IvfIndex::closest_clusters(const std::vector<float>& query,
