@@ -6,33 +6,74 @@
 
 namespace vf {
 
+namespace {
+
+constexpr std::size_t lanes = 8;
+
+}
+
 float squared_euclidean(const float* a, const float* b, std::size_t dim) {
+    float sums[lanes] = {};
+    const std::size_t whole = dim - dim % lanes;
+    for (std::size_t i = 0; i < whole; i += lanes) {
+        for (std::size_t lane = 0; lane < lanes; ++lane) {
+            const float diff = a[i + lane] - b[i + lane];
+            sums[lane] += diff * diff;
+        }
+    }
     float sum = 0.0f;
-    for (std::size_t i = 0; i < dim; ++i) {
+    for (std::size_t i = whole; i < dim; ++i) {
         const float diff = a[i] - b[i];
         sum += diff * diff;
     }
+    for (const float part : sums) sum += part;
     return sum;
 }
 
 float dot_product(const float* a, const float* b, std::size_t dim) {
+    float sums[lanes] = {};
+    const std::size_t whole = dim - dim % lanes;
+    for (std::size_t i = 0; i < whole; i += lanes) {
+        for (std::size_t lane = 0; lane < lanes; ++lane) {
+            sums[lane] += a[i + lane] * b[i + lane];
+        }
+    }
     float sum = 0.0f;
-    for (std::size_t i = 0; i < dim; ++i) {
+    for (std::size_t i = whole; i < dim; ++i) {
         sum += a[i] * b[i];
     }
+    for (const float part : sums) sum += part;
     return sum;
 }
 
 float cosine_similarity(const float* a, const float* b, std::size_t dim) {
+    double dots[lanes] = {};
+    double norms_a[lanes] = {};
+    double norms_b[lanes] = {};
+    const std::size_t whole = dim - dim % lanes;
+    for (std::size_t i = 0; i < whole; i += lanes) {
+        for (std::size_t lane = 0; lane < lanes; ++lane) {
+            const double x = a[i + lane];
+            const double y = b[i + lane];
+            dots[lane] += x * y;
+            norms_a[lane] += x * x;
+            norms_b[lane] += y * y;
+        }
+    }
     double dot = 0.0;
     double norm_a = 0.0;
     double norm_b = 0.0;
-    for (std::size_t i = 0; i < dim; ++i) {
+    for (std::size_t i = whole; i < dim; ++i) {
         const double x = a[i];
         const double y = b[i];
         dot += x * y;
         norm_a += x * x;
         norm_b += y * y;
+    }
+    for (std::size_t lane = 0; lane < lanes; ++lane) {
+        dot += dots[lane];
+        norm_a += norms_a[lane];
+        norm_b += norms_b[lane];
     }
     if (norm_a == 0.0 || norm_b == 0.0) {
         throw std::invalid_argument("cosine similarity is undefined for an all-zero vector");

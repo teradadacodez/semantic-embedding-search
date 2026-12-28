@@ -1,5 +1,6 @@
 #include "distance.h"
 
+#include <cmath>
 #include <random>
 #include <stdexcept>
 #include <vector>
@@ -72,15 +73,51 @@ void every_length_matches_reference() {
         Vec b(dim);
         double squared = 0.0;
         double dot = 0.0;
+        double norm_a = 0.0;
+        double norm_b = 0.0;
         for (std::size_t i = 0; i < dim; ++i) {
             a[i] = value(rng);
             b[i] = value(rng);
             const double diff = static_cast<double>(a[i]) - b[i];
             squared += diff * diff;
             dot += static_cast<double>(a[i]) * b[i];
+            norm_a += static_cast<double>(a[i]) * a[i];
+            norm_b += static_cast<double>(b[i]) * b[i];
         }
         CHECK_NEAR(squared_euclidean(a.data(), b.data(), dim), squared, 1e-5);
         CHECK_NEAR(dot_product(a.data(), b.data(), dim), dot, 1e-5);
+        CHECK_NEAR(cosine_similarity(a.data(), b.data(), dim),
+                   dot / std::sqrt(norm_a * norm_b), 1e-6);
+    }
+}
+
+void every_position_counts_once() {
+    for (std::size_t dim = 1; dim <= 40; ++dim) {
+        for (std::size_t i = 0; i < dim; ++i) {
+            Vec spike(dim);
+            spike[i] = 3.0f;
+            const Vec zero(dim);
+            const Vec ones(dim, 1.0f);
+            CHECK(squared_euclidean(spike.data(), zero.data(), dim) == 9.0f);
+            CHECK(dot_product(spike.data(), ones.data(), dim) == 3.0f);
+            CHECK_NEAR(cosine_similarity(spike.data(), ones.data(), dim),
+                       1.0 / std::sqrt(static_cast<double>(dim)), 1e-6);
+        }
+    }
+}
+
+void swapping_the_vectors_changes_nothing() {
+    std::mt19937 rng(8);
+    std::uniform_real_distribution<float> value(-1.0f, 1.0f);
+    for (std::size_t dim = 1; dim <= 40; ++dim) {
+        Vec a(dim);
+        Vec b(dim);
+        for (float& x : a) x = value(rng);
+        for (float& x : b) x = value(rng);
+        for (Metric metric : {Metric::Euclidean, Metric::DotProduct, Metric::Cosine}) {
+            CHECK(search_distance(metric, a.data(), b.data(), dim) ==
+                  search_distance(metric, b.data(), a.data(), dim));
+        }
     }
 }
 
@@ -121,6 +158,8 @@ int main() {
     zero_vector_has_no_cosine();
     scaling_gives_length_one();
     every_length_matches_reference();
+    every_position_counts_once();
+    swapping_the_vectors_changes_nothing();
     smaller_means_closer_for_every_metric();
     display_restores_the_real_value();
     metric_names_round_trip();

@@ -153,10 +153,14 @@ void zero_vectors_are_refused_only_for_cosine() {
 }
 
 void overflowing_dot_product_is_reported() {
-    VectorStore store(2);
-    store.add(1, {1e30f, 1e30f});
+    std::vector<float> stored(8, 1.0f);
+    stored[0] = stored[1] = 1e30f;
+    std::vector<float> query = stored;
+    query[1] = -1e30f;
+    VectorStore store(8);
+    store.add(1, stored);
     const FlatIndex index(store, Metric::DotProduct);
-    CHECK_THROWS(index.search({1e30f, -1e30f}, 1), std::invalid_argument);
+    CHECK_THROWS(index.search(query, 1), std::invalid_argument);
 }
 
 void empty_collection_returns_nothing() {
