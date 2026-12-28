@@ -14,7 +14,8 @@ VectorForge finds the most similar items in a large collection by comparing vect
 | IVF approximate search | Done |
 | Saving and loading indexes | Done |
 | Command line tool | Done |
-| Benchmarks | Planned |
+| Faster distance code | Done |
+| Benchmarks and plots | Done on generated data; SIFT still to run |
 | Research paper search | Planned |
 
 ## Build and test
@@ -60,6 +61,78 @@ The build also makes a program called `vf` (`build\Release\vf.exe` with Visual S
 - `vf help` lists every option
 - The exit code is 0 on success, 1 if something failed and 2 if the options were wrong
 
+## Benchmarks
+
+**These results use generated data on a cloud virtual machine, not a real dataset.** The generator makes 128-dimension vectors by mixing 16 random numbers and adding a little noise. Queries come from the same generator but are never in the collection. Every search runs on one thread in a plain Release build (GCC 13.3), and both methods use the same distance code.
+
+With 100,000 vectors and K = 10, brute force takes 2.4 to 3.3 ms per query on average, depending on the run:
+
+| nlist | nprobe | Recall@10 | IVF mean | Speedup | Vectors compared | Build time |
+| --- | --- | --- | --- | --- | --- | --- |
+| 316 | 32 | 0.964 | 0.351 ms | 7.1 times | 10,171 | 16.1 s |
+| 632 | 64 | 0.983 | 0.372 ms | 8.8 times | 10,248 | 34.2 s |
+| 1,265 | 64 | 0.956 | 0.216 ms | 11.2 times | 5,226 | 65.3 s |
+| 1,265 | 128 | 0.993 | 0.390 ms | 6.2 times | 10,461 | 65.3 s |
+
+Each speedup compares with brute force timed in the same run. The machine is shared, so other work on it moves the times; recall and vectors compared do not depend on the machine's speed. All 306 measurements are in [`generated128.csv`](benchmarks/results/generated128.csv).
+
+![Recall against latency](benchmarks/results/generated128/recall_vs_latency.png)
+
+Recall rises quickly at first, and the last few percent cost the most time.
+
+![Recall against clusters searched](benchmarks/results/generated128/recall_vs_nprobe.png)
+
+An index with more, smaller clusters must search more of them to reach the same recall.
+
+![Latency against collection size](benchmarks/results/generated128/latency_vs_size.png)
+
+IVF gains little at 1,000 vectors (1.5 times faster), because comparing the query with the centres costs time too, and gains more as the collection grows.
+
+![Build time against number of clusters](benchmarks/results/generated128/build_time_vs_nlist.png)
+
+Build time grows with both the number of vectors and the number of clusters.
+
+![Memory against number of clusters](benchmarks/results/generated128/memory_vs_nlist.png)
+
+At 100,000 vectors, the centres and boundaries add at most 1.3% to the memory of the vectors and IDs. This counts the arrays themselves; the exact index also keeps a lookup table from ID to position, which is not included.
+
+### Faster distance code
+
+The distance loops keep eight running totals instead of one, so the compiler can use instructions that handle several numbers at once. Times for one squared Euclidean distance with 128 dimensions:
+
+| Build | Vectors | Before | After | Times faster |
+| --- | --- | --- | --- | --- |
+| GCC 13.3 | 1,000 | 74.4 ns | 29.4 ns | 2.5 |
+| GCC 13.3 | 100,000 | 82.2 ns | 52.7 ns | 1.6 |
+| Clang 18.1 | 1,000 | 63.0 ns | 17.0 ns | 3.7 |
+| Clang 18.1 | 100,000 | 101.8 ns | 68.8 ns | 1.5 |
+
+The gain is smaller at 100,000 vectors, most likely because the CPU then waits for memory. Dot product, cosine, 384 dimensions and `VF_NATIVE` builds are in [`distance_speed.csv`](benchmarks/results/distance_speed.csv). Cosine gains least, because it adds in double precision.
+
+### Run them yourself
+
+You need Python with NumPy and matplotlib, and a Release build in `build/`. The first command repeats the measurements above, and the second draws every plot from the CSV file:
+
+```bash
+python benchmarks/run_benchmarks.py
+python benchmarks/plot_results.py
+```
+
+To measure [ANN_SIFT1M](http://corpus-texmex.irisa.fr/) instead, unpack `sift.tar.gz` into `data/` and run:
+
+```bash
+python benchmarks/run_benchmarks.py --base data/sift/sift_base.fvecs --queries data/sift/sift_query.fvecs --dataset sift1m
+python benchmarks/plot_results.py benchmarks/results/sift1m.csv
+```
+
+To measure the distance code before and after:
+
+```bash
+python benchmarks/run_benchmarks.py --distance build
+```
+
+Each query is timed in five rounds, with IVF and brute force taking turns, and its middle time counts. The 99th percentile in the CSV therefore shows slow queries, not random interruptions.
+
 ## Code layout
 
 | File | Job |
@@ -75,6 +148,11 @@ The build also makes a program called `vf` (`build\Release\vf.exe` with Visual S
 | `src/bytes.h` | Turns numbers into little-endian bytes and back, shared by both file formats |
 | `src/dataset_io` | Reads and writes `.fvecs` and `.ivecs` files, with an optional limit on vectors read |
 | `cli/` | The `vf` tool: reads options, calls the library, prints results |
+| `benchmarks/bench_main.cpp`, `benchmarks/benchmark` | Compares IVF with brute force and prints one CSV row per configuration |
+| `benchmarks/bench_distance.cpp`, `benchmarks/plain_distance` | Times the distance code against the original one-total version |
+| `benchmarks/run_benchmarks.py` | Runs every configuration and saves the CSV file with the machine and settings |
+| `benchmarks/plot_results.py` | Draws every plot from the CSV file |
+| `benchmarks/results/` | Measurements and plots |
 | `tests/check_ground_truth.cpp` | Compares exact search with a dataset's supplied answers, run by hand |
 | `tests/check_ivf_recall.cpp` | Measures IVF recall, comparisons and time against exact search, run by hand |
 | `tests/` | One test program per part, run by CTest |
