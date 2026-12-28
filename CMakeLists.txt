@@ -47,7 +47,7 @@ add_library(vectorforge STATIC
 target_include_directories(vectorforge PUBLIC src)
 target_link_libraries(vectorforge PUBLIC vf_options)
 
-add_library(vf_commands STATIC cli/commands.cpp)
+add_library(vf_commands STATIC cli/commands.cpp cli/options.cpp)
 target_include_directories(vf_commands PUBLIC cli)
 target_link_libraries(vf_commands PUBLIC vectorforge)
 

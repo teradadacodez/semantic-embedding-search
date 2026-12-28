@@ -1,15 +1,12 @@
 #include "commands.h"
 
 #include <algorithm>
-#include <charconv>
 #include <chrono>
 #include <cstddef>
-#include <cstdint>
 #include <exception>
 #include <filesystem>
 #include <iomanip>
 #include <limits>
-#include <map>
 #include <numeric>
 #include <optional>
 #include <ostream>
@@ -19,6 +16,7 @@
 #include <variant>
 
 #include "dataset_io.h"
+#include "options.h"
 #include "serialization.h"
 
 namespace vf {
@@ -37,80 +35,10 @@ const char* const usage =
     "Vectors get the IDs 0, 1, 2, ... in the order they have in the input file.\n"
     "--limit reads only the first N vectors of the input or query file.\n";
 
-class UsageError : public std::runtime_error {
-public:
-    using std::runtime_error::runtime_error;
-};
-
-class Options {
-public:
-    Options(const std::vector<std::string>& arguments, const std::vector<std::string>& allowed) {
-        for (std::size_t i = 1; i < arguments.size(); i += 2) {
-            const std::string& name = arguments[i];
-            if (std::find(allowed.begin(), allowed.end(), name) == allowed.end()) {
-                throw UsageError("unknown option '" + name + "' for " + arguments[0]);
-            }
-            if (i + 1 == arguments.size() || arguments[i + 1].rfind("--", 0) == 0) {
-                throw UsageError(name + " needs a value");
-            }
-            if (!values_.emplace(name, arguments[i + 1]).second) {
-                throw UsageError(name + " is given twice");
-            }
-        }
-    }
-
-    bool has(const std::string& name) const { return values_.count(name) != 0; }
-
-    const std::string& text(const std::string& name) const {
-        const auto it = values_.find(name);
-        if (it == values_.end()) throw UsageError(name + " is missing");
-        return it->second;
-    }
-
-    std::uint64_t number(const std::string& name, std::uint64_t lowest) const {
-        const std::string& given = text(name);
-        std::uint64_t value = 0;
-        const char* end = given.data() + given.size();
-        const auto [stop, error] = std::from_chars(given.data(), end, value);
-        if (error != std::errc() || stop != end || value < lowest ||
-            value > std::numeric_limits<std::size_t>::max()) {
-            throw UsageError(name + " must be a whole number of at least " +
-                             std::to_string(lowest) + ", got '" + given + "'");
-        }
-        return value;
-    }
-
-    std::size_t count(const std::string& name) const {
-        return static_cast<std::size_t>(number(name, 1));
-    }
-
-    std::optional<std::size_t> optional_count(const std::string& name) const {
-        if (!has(name)) return std::nullopt;
-        return count(name);
-    }
-
-    void refuse(const std::vector<std::string>& names, const std::string& reason) const {
-        for (const std::string& name : names) {
-            if (has(name)) throw UsageError(name + " " + reason);
-        }
-    }
-
-private:
-    std::map<std::string, std::string> values_;
-};
-
 using Clock = std::chrono::steady_clock;
 
 double milliseconds_since(Clock::time_point start) {
     return std::chrono::duration<double, std::milli>(Clock::now() - start).count();
-}
-
-Metric metric_option(const Options& options) {
-    try {
-        return parse_metric(options.text("--metric"));
-    } catch (const std::invalid_argument& e) {
-        throw UsageError(e.what());
-    }
 }
 
 VectorStore read_store(const std::string& path, std::optional<std::size_t> limit) {
@@ -126,7 +54,7 @@ void build(const Options& options, std::ostream& out) {
     const std::string& input = options.text("--input");
     const std::string& output = options.text("--output");
     const std::string& type = options.text("--type");
-    const Metric metric = metric_option(options);
+    const Metric metric = options.metric("--metric");
     const std::optional<std::size_t> limit = options.optional_count("--limit");
     if (type != "flat" && type != "ivf") {
         throw UsageError("unknown index type '" + type + "' (use flat or ivf)");
