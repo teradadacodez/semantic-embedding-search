@@ -80,4 +80,15 @@ if(VF_BENCHMARKS)
 
   add_executable(bench_distance benchmarks/bench_distance.cpp benchmarks/plain_distance.cpp)
   target_link_libraries(bench_distance PRIVATE vectorforge vf_build_info)
+
+  add_library(vf_benchmark STATIC benchmarks/benchmark.cpp)
+  target_link_libraries(vf_benchmark PUBLIC vf_commands vf_build_info)
+  add_executable(bench_main benchmarks/bench_main.cpp)
+  target_link_libraries(bench_main PRIVATE vf_benchmark)
+
+  if(BUILD_TESTING)
+    add_executable(test_benchmark tests/test_benchmark.cpp)
+    target_link_libraries(test_benchmark PRIVATE vf_benchmark)
+    add_test(NAME test_benchmark COMMAND test_benchmark)
+  endif()
 endif()
