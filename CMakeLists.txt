@@ -70,3 +70,14 @@ if(BUILD_TESTING)
   add_executable(check_ivf_recall tests/check_ivf_recall.cpp)
   target_link_libraries(check_ivf_recall PRIVATE vectorforge)
 endif()
+
+option(VF_BENCHMARKS "Build the benchmark programs" ON)
+if(VF_BENCHMARKS)
+  add_library(vf_build_info INTERFACE)
+  target_include_directories(vf_build_info INTERFACE benchmarks)
+  target_compile_definitions(vf_build_info INTERFACE
+    VF_BUILD_TYPE="$<CONFIG>" VF_NATIVE_BUILD="$<IF:$<BOOL:${VF_NATIVE}>,on,off>")
+
+  add_executable(bench_distance benchmarks/bench_distance.cpp benchmarks/plain_distance.cpp)
+  target_link_libraries(bench_distance PRIVATE vectorforge vf_build_info)
+endif()
