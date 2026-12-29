@@ -16,7 +16,7 @@ VectorForge finds the most similar items in a large collection by comparing vect
 | Command line tool | Done |
 | Faster distance code | Done |
 | Benchmarks and plots | Done on generated data; SIFT still to run |
-| Research paper search | Planned |
+| Research paper search | Coded and tested with made-up vectors; real arXiv papers still to run |
 
 ## Build and test
 
@@ -60,6 +60,30 @@ The build also makes a program called `vf` (`build\Release\vf.exe` with Visual S
 - Vectors get the IDs 0, 1, 2, … in the order they have in the input file
 - `vf help` lists every option
 - The exit code is 0 on success, 1 if something failed and 2 if the options were wrong
+
+## Research paper search
+
+Type a question and get arXiv papers about it, even when they use different words. **This has only been tested with made-up papers and vectors so far**, because the machine used for development could not download the real ones.
+
+1. Build the project, then install the Python packages: `python -m pip install -r app/requirements.txt`
+2. Download the [arXiv dataset](https://www.kaggle.com/datasets/Cornell-University/arxiv) from Kaggle as a `.zip` file and put it in `data/`.
+3. Prepare the papers once. Change the file name if yours is different:
+
+```bash
+python app/build_corpus.py --input data/archive.zip
+```
+
+This picks 20,000 random papers about machine learning, databases, language, vision and information retrieval. It turns each title and abstract into 384 numbers with [all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2), which is downloaded on first use, and saves a cosine IVF index and an exact index in `data/papers/`. The titles of 1,000 other papers then serve as test queries: the script tries 1, 2, 4, … clusters and keeps the smallest number that reaches a Recall@10 of 0.95.
+
+4. Ask questions:
+
+```bash
+python app/search_papers.py "How can a neural network explain its own decisions?"
+python app/search_papers.py
+python app/search_papers.py --file app/example_questions.txt
+```
+
+The second command lets you type one question after another, and the third asks ten prepared questions. Each answer lists titles, similarity scores and links. Below them, IVF and brute force appear side by side with their search times, the papers they compared and how many results agree. The times leave out loading the index and turning the question into a vector.
 
 ## Benchmarks
 
@@ -125,6 +149,13 @@ python benchmarks/run_benchmarks.py --base data/sift/sift_base.fvecs --queries d
 python benchmarks/plot_results.py benchmarks/results/sift1m.csv
 ```
 
+To measure the paper vectors from `app/build_corpus.py`:
+
+```bash
+python benchmarks/run_benchmarks.py --base data/papers/papers.fvecs --queries data/papers/queries.fvecs --dataset papers --metric cosine --sizes 1000 5000 20000 --query-limit 200
+python benchmarks/plot_results.py benchmarks/results/papers.csv
+```
+
 To measure the distance code before and after:
 
 ```bash
@@ -153,9 +184,12 @@ Each query is timed in five rounds, with IVF and brute force taking turns, and i
 | `benchmarks/run_benchmarks.py` | Runs every configuration and saves the CSV file with the machine and settings |
 | `benchmarks/plot_results.py` | Draws every plot from the CSV file |
 | `benchmarks/results/` | Measurements and plots |
+| `app/build_corpus.py` | Picks papers, turns them into vectors, builds both indexes and chooses how many clusters to search |
+| `app/search_papers.py` | Answers questions and compares IVF with brute force |
+| `app/papers.py` | What both app programs share: file names, the text model and calling `vf` |
 | `tests/check_ground_truth.cpp` | Compares exact search with a dataset's supplied answers, run by hand |
 | `tests/check_ivf_recall.cpp` | Measures IVF recall, comparisons and time against exact search, run by hand |
-| `tests/` | One test program per part, run by CTest |
+| `tests/` | One test program per part, run by CTest; `test_app.py` runs only if Python and NumPy are installed |
 
 ## License
 
