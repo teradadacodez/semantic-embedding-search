@@ -1,0 +1,10 @@
+How can a neural network explain its own decisions?
+Making database queries faster with machine learning
+Finding similar images without any labels
+Teaching computers to translate languages that have little training data
+How do we stop a model from memorising private data?
+Detecting tumours in medical scans
+Recommending products to people who have never bought anything before
+Shrinking large models so that they run on a phone
+Answering questions by looking things up in documents
+Spotting fake news on social media

@@ -14,6 +14,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "app"))
 
 import build_corpus
 import papers
+import search_papers
 
 DIM = 24
 TOPICS = ["graph", "speech", "robot", "protein", "query", "vision"]
@@ -83,6 +84,9 @@ class AppTest(unittest.TestCase):
     def build_arguments(cls, folder=None, snapshot=None, count=300):
         return ["--input", snapshot or cls.snapshot, "--output", folder or cls.folder,
                 "--build-dir", BUILD_DIR, "--papers", count, "--queries", 50]
+
+    def search_arguments(self, folder=None):
+        return ["--folder", folder or self.folder, "--build-dir", BUILD_DIR]
 
     def summary(self):
         return json.loads((self.folder / papers.SUMMARY).read_text(encoding="utf-8"))
@@ -159,6 +163,54 @@ class AppTest(unittest.TestCase):
         self.assertEqual(build_corpus.recall(exact, exact), 1.0)
         self.assertEqual(build_corpus.recall([[(2, 0.8), (9, 0.1)], []], exact), 0.25)
 
+    def test_search_shows_papers_and_the_comparison(self):
+        question = "robot study"
+        nlist = self.summary()["nlist"]
+        text = run(search_papers.main, "robot", "study", *self.search_arguments(), "--k", 5,
+                   "--nprobe", 1000)
+        details = papers.read_lines(self.folder / papers.PAPERS)
+        base = self.vectors(papers.VECTORS)
+        query = MadeUpModel().encode([question])[0]
+        scores = base @ query / np.linalg.norm(base, axis=1) / np.linalg.norm(query)
+        place = 0
+        for rank, paper in enumerate(np.argsort(-scores, kind="stable")[:5], start=1):
+            line = f"{rank:>3}  {scores[paper]:.3f}  {details[paper]['title']}\n"
+            place = text.index(line, place)
+            self.assertIn(details[paper]["link"], text[place:].splitlines()[1])
+        self.assertIn(f"IVF, nprobe {nlist}", text)
+        self.assertIn("IVF found 5 of the 5 true closest papers.", text)
+        self.assertRegex(text, r"papers compared +300 +300\n")
+        self.assertEqual(list(self.folder.glob("question_*")), [])
+
+    def test_brute_force_compares_every_paper(self):
+        program = papers.find_program(BUILD_DIR, "vf")
+        ivf, flat = search_papers.answer(
+            program, self.folder, MadeUpModel(), "vision study", 40, 1)
+        self.assertEqual(flat["compared"], 300)
+        self.assertLess(ivf["compared"], 300)
+        self.assertEqual(len(flat["results"][0]), 40)
+
+    def test_missed_papers_are_named(self):
+        details = [{"title": f"title{n}", "link": f"link{n}"} for n in range(4)]
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            search_papers.show(
+                "q", details,
+                {"results": [[(0, 0.9), (2, 0.5)]], "ms": 0.25, "compared": 2.0},
+                {"results": [[(0, 0.9), (1, 0.7)]], "ms": 4.0, "compared": 4.0}, 1)
+        self.assertIn("IVF found 1 of the 2", out.getvalue())
+        self.assertIn("missed: 0.700  title1", out.getvalue())
+        self.assertNotIn("missed: 0.900", out.getvalue())
+        self.assertRegex(out.getvalue(), r"search time +0\.250 ms +4\.000 ms")
+
+    def test_question_file_answers_every_line(self):
+        path = self.root / "questions.txt"
+        path.write_text("graph study\n\n  étude protein \n", encoding="utf-8")
+        text = run(search_papers.main, "--file", path, *self.search_arguments())
+        self.assertEqual(text.count("Question: "), 2)
+        self.assertIn("Question: étude protein\n", text)
+        self.assertIn(f"IVF, nprobe {self.summary()['nprobe']}", text)
+
     def test_zip_gives_the_same_corpus(self):
         archive = self.root / "arxiv.zip"
         with zipfile.ZipFile(archive, "w") as file:
@@ -179,6 +231,31 @@ class AppTest(unittest.TestCase):
         self.assertIn("line 2 is not a paper", message(
             build_corpus.main, *self.build_arguments(missing, broken)))
         self.assertFalse(missing.exists())
+        self.assertIn("run app/build_corpus.py first", message(
+            search_papers.main, "x", *self.search_arguments(missing)))
+        self.assertIn("question is empty", message(
+            search_papers.main, " ", *self.search_arguments()))
+        self.assertIn("not both", message(
+            search_papers.main, "x", "--file", broken, *self.search_arguments()))
+
+    def test_unfinished_or_mixed_corpus_is_refused(self):
+        folder = self.root / "mixed"
+        run(build_corpus.main, *self.build_arguments(folder))
+        details = folder / papers.PAPERS
+        whole = details.read_text(encoding="utf-8")
+        details.write_text("".join(whole.splitlines(keepends=True)[:-1]), encoding="utf-8")
+        self.assertIn("does not match the index", message(
+            search_papers.main, "x", *self.search_arguments(folder)))
+        details.write_text(whole, encoding="utf-8")
+
+        def broken_model(_):
+            raise RuntimeError("stopped")
+
+        with self.assertRaises(RuntimeError), contextlib.redirect_stdout(io.StringIO()):
+            build_corpus.main([str(x) for x in self.build_arguments(folder)],
+                              load_model=broken_model)
+        self.assertIn("has no corpus.json", message(
+            search_papers.main, "x", *self.search_arguments(folder)))
 
 
 if __name__ == "__main__":
