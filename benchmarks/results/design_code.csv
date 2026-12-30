@@ -1,0 +1,9 @@
+check,way,dimension,vectors,queries,k,nlist,nprobe,mean_ms,seed,repeats,compiler,build_type,native,dataset,data_kind,machine,cpu,system,date
+selection,heap,128,100000,1000,10,,,0.386524,42,5,GCC 13.3,Release,off,generated128,generated,cloud virtual machine,Intel(R) Xeon(R) Processor @ 2.10GHz,Linux,2026-12-30
+selection,full sort,128,100000,1000,10,,,12.08,42,5,GCC 13.3,Release,off,generated128,generated,cloud virtual machine,Intel(R) Xeon(R) Processor @ 2.10GHz,Linux,2026-12-30
+selection,heap,128,100000,1000,100,,,0.447564,42,5,GCC 13.3,Release,off,generated128,generated,cloud virtual machine,Intel(R) Xeon(R) Processor @ 2.10GHz,Linux,2026-12-30
+selection,full sort,128,100000,1000,100,,,12.0247,42,5,GCC 13.3,Release,off,generated128,generated,cloud virtual machine,Intel(R) Xeon(R) Processor @ 2.10GHz,Linux,2026-12-30
+layout,cluster order,128,100000,1000,10,316,8,0.222638,42,5,GCC 13.3,Release,off,generated128,generated,cloud virtual machine,Intel(R) Xeon(R) Processor @ 2.10GHz,Linux,2026-12-30
+layout,input order,128,100000,1000,10,316,8,0.786444,42,5,GCC 13.3,Release,off,generated128,generated,cloud virtual machine,Intel(R) Xeon(R) Processor @ 2.10GHz,Linux,2026-12-30
+layout,cluster order,128,100000,1000,10,316,32,0.876314,42,5,GCC 13.3,Release,off,generated128,generated,cloud virtual machine,Intel(R) Xeon(R) Processor @ 2.10GHz,Linux,2026-12-30
+layout,input order,128,100000,1000,10,316,32,2.70427,42,5,GCC 13.3,Release,off,generated128,generated,cloud virtual machine,Intel(R) Xeon(R) Processor @ 2.10GHz,Linux,2026-12-30
