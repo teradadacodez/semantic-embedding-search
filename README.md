@@ -2,6 +2,12 @@
 
 VectorForge finds the most similar items in a large collection by comparing vectors instead of words. It is built from scratch in C++17, without any existing vector search library, for the ACM Student Chapter IITR Winter Open Projects 2026–27.
 
+On 100,000 generated vectors of 128 dimensions, it was 11.2 times faster than comparing every vector, and it still found 95.6% of the true 10 closest ones. [Benchmarks](#benchmarks) has the details, and [DESIGN.md](DESIGN.md) explains how it works and why.
+
+## Demo video
+
+The link will be added here.
+
 ## Status
 
 | Part | State |
@@ -17,10 +23,12 @@ VectorForge finds the most similar items in a large collection by comparing vect
 | Faster distance code | Done |
 | Benchmarks and plots | Done on generated data; SIFT still to run |
 | Research paper search | Coded and tested with made-up vectors; real arXiv papers still to run |
+| Design document | Done |
+| Demo video | Still to record |
 
 ## Build and test
 
-You need CMake 3.20 or newer and a C++17 compiler.
+You need CMake 3.20 or newer and a C++17 compiler. The benchmark scripts also need Python with NumPy and matplotlib: `python -m pip install numpy matplotlib`.
 
 ```bash
 cmake -S . -B build
@@ -33,6 +41,88 @@ Options, added to the first command:
 - `-DVF_NATIVE=ON` tunes the build for your CPU
 - `-DVF_SANITIZE=ON` turns on memory and undefined-behaviour checks (GCC and Clang only)
 
+## Try it
+
+The build makes a program called `vf`, which builds an index once, saves it, and searches it as often as you like. With Visual Studio, write `build\Release\vf.exe` instead of `./build/vf`.
+
+This first command measures a small collection and leaves its generated vectors in `data/generated/`, so you need no download:
+
+```bash
+python benchmarks/run_benchmarks.py --sizes 10000 --query-limit 100 --k 10 --output data/quick.csv
+```
+
+Build an index with 100 clusters:
+
+```bash
+./build/vf build --input data/generated/base_10000_seed42.fvecs --output data/quick.vfidx --type ivf --metric euclidean --nlist 100
+```
+
+```text
+read 10000 vectors of dimension 128
+built the ivf index in 419.158 ms
+saved data/quick.vfidx (5252048 bytes)
+```
+
+Look at it:
+
+```bash
+./build/vf info --index data/quick.vfidx
+```
+
+```text
+type:       ivf
+metric:     euclidean
+dimension:  128
+vectors:    10000
+clusters:   100 (0 empty)
+vectors per cluster: smallest 69, average 100, largest 130
+file size:  5252048 bytes
+```
+
+Find the 5 closest vectors for the first query, searching 16 of the 100 clusters:
+
+```bash
+./build/vf search --index data/quick.vfidx --queries data/generated/query_100_seed42.fvecs --k 5 --nprobe 16 --limit 1
+```
+
+```text
+   query    rank          id        distance
+       0       1        2782      6.99696732
+       0       2        7467      7.49301481
+       0       3        7945      7.52585411
+       0       4        3284      7.90124941
+       0       5        8280        8.031703
+1 queries, 0.099388 ms and 1581 of 10000 vectors compared per query on average
+```
+
+An exact index gives the true answer to compare with:
+
+```bash
+./build/vf build --input data/generated/base_10000_seed42.fvecs --output data/quick_flat.vfidx --type flat --metric euclidean
+./build/vf search --index data/quick_flat.vfidx --queries data/generated/query_100_seed42.fvecs --k 5 --limit 1
+```
+
+```text
+   query    rank          id        distance
+       0       1        2782      6.99696732
+       0       2        3693      7.43900585
+       0       3        7467      7.49301481
+       0       4        7945      7.52585411
+       0       5        3284      7.90124941
+1 queries, 0.576106 ms and 10000 of 10000 vectors compared per query on average
+```
+
+Here IVF compared far fewer vectors but missed one true neighbour, number 3693. A higher `--nprobe` finds more of them and takes longer. The outputs above come from the cloud machine used for development, so your times will differ.
+
+- `--type flat` makes an exact index, which needs no `--nlist` or `--nprobe`
+- `--metric` is `euclidean`, `dot` or `cosine`
+- `--train` and `--rounds` make building an IVF index faster; [DESIGN.md](DESIGN.md#training-on-a-sample) shows their effect
+- Vectors get the IDs 0, 1, 2, … in the order they have in the input file
+- `vf help` lists every option
+- The exit code is 0 on success, 1 if something failed and 2 if the options were wrong
+
+## Check it on SIFT data
+
 To compare exact search with the answers supplied with [ANN_SIFT10K](http://corpus-texmex.irisa.fr/), unpack `siftsmall.tar.gz` into `data/` and run the command below. With Visual Studio the program is in `build\Release` instead.
 
 ```bash
@@ -44,22 +134,6 @@ To see how often IVF search finds the true 10 closest vectors as it searches mor
 ```bash
 ./build/check_ivf_recall data/siftsmall/siftsmall_base.fvecs data/siftsmall/siftsmall_query.fvecs
 ```
-
-## Command line tool
-
-The build also makes a program called `vf` (`build\Release\vf.exe` with Visual Studio). It builds an index once, saves it, and searches it as often as you like:
-
-```bash
-./build/vf build --input data/siftsmall/siftsmall_base.fvecs --output sift.vfidx --type ivf --metric euclidean --nlist 100
-./build/vf info --index sift.vfidx
-./build/vf search --index sift.vfidx --queries data/siftsmall/siftsmall_query.fvecs --k 10 --nprobe 8
-```
-
-- `--type flat` makes an exact index, which needs no `--nlist` or `--nprobe`
-- `--metric` is `euclidean`, `dot` or `cosine`
-- Vectors get the IDs 0, 1, 2, … in the order they have in the input file
-- `vf help` lists every option
-- The exit code is 0 on success, 1 if something failed and 2 if the options were wrong
 
 ## Research paper search
 
@@ -135,7 +209,7 @@ The gain is smaller at 100,000 vectors, most likely because the CPU then waits f
 
 ### Run them yourself
 
-You need Python with NumPy and matplotlib, and a Release build in `build/`. The first command repeats the measurements above, and the second draws every plot from the CSV file:
+With a Release build in `build/`, the first command repeats the measurements above, and the second draws every plot from the CSV file:
 
 ```bash
 python benchmarks/run_benchmarks.py
@@ -156,6 +230,12 @@ python benchmarks/run_benchmarks.py --base data/papers/papers.fvecs --queries da
 python benchmarks/plot_results.py benchmarks/results/papers.csv
 ```
 
+To repeat the measurements behind the choices in DESIGN.md, which takes about 20 minutes:
+
+```bash
+python benchmarks/run_design_checks.py
+```
+
 To measure the distance code before and after:
 
 ```bash
@@ -168,6 +248,7 @@ Each query is timed in five rounds, with IVF and brute force taking turns, and i
 
 | File | Job |
 | --- | --- |
+| `DESIGN.md` | Architecture, algorithms, decisions with their measurements, complexity and limitations |
 | `src/vector_store` | Holds vectors and their IDs in one continuous array |
 | `src/distance` | The three metrics, with one "smaller is closer" rule for searching |
 | `src/topk` | Keeps the K closest results in a heap; on equal distance the smaller ID wins |
@@ -181,7 +262,9 @@ Each query is timed in five rounds, with IVF and brute force taking turns, and i
 | `cli/` | The `vf` tool: reads options, calls the library, prints results |
 | `benchmarks/bench_main.cpp`, `benchmarks/benchmark` | Compares IVF with brute force and prints one CSV row per configuration |
 | `benchmarks/bench_distance.cpp`, `benchmarks/plain_distance` | Times the distance code against the original one-total version |
+| `benchmarks/bench_design.cpp`, `benchmarks/design_checks` | Times the Top-K heap against sorting, and cluster order against input order |
 | `benchmarks/run_benchmarks.py` | Runs every configuration and saves the CSV file with the machine and settings |
+| `benchmarks/run_design_checks.py` | Measures the choices explained in `DESIGN.md` |
 | `benchmarks/plot_results.py` | Draws every plot from the CSV file |
 | `benchmarks/results/` | Measurements and plots |
 | `app/build_corpus.py` | Picks papers, turns them into vectors, builds both indexes and chooses how many clusters to search |
